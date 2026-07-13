@@ -1,0 +1,157 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ── Enums ──────────────────────────────────────────
+
+enum Role {
+  ADMIN
+  MANAGER
+  RECEPTIONIST
+  HOUSEKEEPER
+}
+
+enum RoomType {
+  STANDARD
+  DELUXE
+  SUITE
+  PRESIDENTIAL
+}
+
+enum RoomStatus {
+  AVAILABLE
+  OCCUPIED
+  MAINTENANCE
+  RESERVED
+}
+
+enum BookingStatus {
+  CONFIRMED
+  CHECKED_IN
+  PENDING
+  CANCELLED
+}
+
+enum PaymentMethod {
+  CREDIT_CARD
+  DEBIT_CARD
+  PAYPAL
+  BANK_TRANSFER
+  CASH
+}
+
+enum TaskStatus {
+  TO_CLEAN
+  IN_PROGRESS
+  CLEAN
+  INSPECTION
+}
+
+enum TaskPriority {
+  HIGH
+  MEDIUM
+  LOW
+}
+
+// ── Models ─────────────────────────────────────────
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String
+  name      String
+  role      Role     @default(RECEPTIONIST)
+  avatar    String?
+  phone     String?
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tasks HousekeepingTask[] @relation("StaffTasks")
+
+  @@map("users")
+}
+
+model Guest {
+  id          String  @id @default(cuid())
+  name        String
+  email       String  @unique
+  phone       String?
+  avatar      String?
+  nationality String?
+  idDocument  String?
+  notes       String?
+
+  bookings Booking[]
+
+  @@map("guests")
+}
+
+model Room {
+  id        String     @id @default(cuid())
+  number    String     @unique
+  floor     Int
+  type      RoomType   @default(STANDARD)
+  status    RoomStatus @default(AVAILABLE)
+  price     Float
+  capacity  Int        @default(2)
+  amenities String[]
+  image     String?
+
+  bookings         Booking[]
+  housekeepingTasks HousekeepingTask[]
+
+  @@map("rooms")
+}
+
+model Booking {
+  id              String        @id @default(cuid())
+  bookingId       String        @unique
+  status          BookingStatus @default(PENDING)
+  checkIn         DateTime
+  checkOut        DateTime
+  amount          Float
+  paymentMethod   PaymentMethod @default(CREDIT_CARD)
+  specialRequests String?
+  notes           String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  guest Guest @relation(fields: [guestId], references: [id])
+  guestId String
+
+  room Room @relation(fields: [roomId], references: [id])
+  roomId String
+
+  @@index([status])
+  @@index([checkIn])
+  @@index([checkOut])
+  @@map("bookings")
+}
+
+model HousekeepingTask {
+  id        String       @id @default(cuid())
+  task      String
+  status    TaskStatus   @default(TO_CLEAN)
+  priority  TaskPriority @default(MEDIUM)
+  notes     String?
+  scheduled DateTime     @default(now())
+  completed DateTime?
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  room   Room  @relation(fields: [roomId], references: [id])
+  roomId String
+
+  staff   User  @relation("StaffTasks", fields: [staffId], references: [id])
+  staffId String
+
+  @@index([status])
+  @@map("housekeeping_tasks")
+}
